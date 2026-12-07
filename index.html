@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="quiet games">
+<meta name="theme-color" content="#f6efe6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>quiet games</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home" class="view">
+  <header class="home-top">
+    <div class="clock"><span id="clock-time"></span><br><span id="clock-date"></span></div>
+    <div class="masthead">
+      <p class="kicker">no ads · no timers · no red x's</p>
+      <h1>quiet games</h1>
+      <p class="tag">a home for your<br>idle moments</p>
+    </div>
+  </header>
+
+  <section class="cards" id="cards"></section>
+
+  <section class="prefs">
+    <span class="label">garden stamp</span>
+    <div id="stamps" class="stamps"></div>
+  </section>
+
+  <section class="prefs">
+    <span class="label">hint quotes</span>
+    <span id="hl-status" class="hl-status"></span>
+    <button class="pill ghost" id="hl-open">add my highlights</button>
+  </section>
+  <div id="hl-form" class="hl-form" hidden>
+    <input id="hl-input" placeholder="paste your highlights link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button class="pill green" id="hl-load">load</button>
+  </div>
+
+  <svg class="doodle" viewBox="0 0 800 150" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 132c60-3 120 2 190-1s150 3 240 0 170-3 240 1 90-1 130 0"/>
+      <path d="M250 131V86l44-40 44 40v45M240 92l54-50 54 50M318 62V44h12v29"/>
+      <path d="M282 131v-26h20v26M312 96h16v14h-16zM320 96v14M312 103h16"/>
+      <path d="M262 70l8 6M278 60l8 6M300 62l8 6M270 84l8 6"/>
+      <path d="M130 131v-34M130 97c-24 2-34-14-26-28-6-16 8-30 24-24 10-14 34-8 34 10 14 6 14 28-2 34-8 8-22 10-30 8z"/>
+      <path d="M124 112l6 6 8-10"/>
+      <path d="M380 131c-4-14 6-24 18-20 4-10 22-8 24 4 12 0 16 12 8 16"/>
+      <path d="M520 131v-52M520 79c-18 0-28-12-22-26-4-14 10-24 22-18 12-6 26 4 22 18 6 14-4 26-22 26z"/>
+      <path d="M600 131c0-10 4-18 10-22l-2-10 8 6c4-2 8-2 12 0l8-6-2 10c6 4 10 12 10 22M612 118v2M626 118v2M618 123l1 1 1-1M644 131c10 0 14-8 10-16"/>
+      <path d="M40 131V100h50v31M34 104l31-22 31 22M58 131v-16h14v16"/>
+      <path d="M700 131c2-12-4-20-4-30M700 112c8-2 12-8 12-14M698 104c-8-2-12-8-12-12M730 131c0-8 3-12 3-20M733 118c6-1 9-5 9-9"/>
+    </g>
+  </svg>
+  <p class="foot">quiet games</p>
+</main>
+
+<main id="game" class="view" hidden>
+  <header class="game-top">
+    <button class="round" id="back" aria-label="back to home">
+      <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+    </button>
+    <div class="game-title">
+      <p class="kicker" id="g-kicker"></p>
+      <h2 id="g-title"></h2>
+    </div>
+    <div class="game-actions">
+      <button class="pill ghost" id="again">new one</button>
+      <button class="pill olive" id="hint">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.300 1 2.100h5c0-.8.4-1.600 1-2.100A6 6 0 0 0 12 3z"/></svg>
+        hint
+      </button>
+    </div>
+  </header>
+  <div id="board" class="board"></div>
+  <div id="tray" class="tray"></div>
+  <p id="rule" class="rule"></p>
+</main>
+
+<div id="toast" class="toast" role="status"></div>
+
+<div id="moment" class="overlay" hidden>
+  <div class="moment-card">
+    <p class="kicker" id="m-kicker"></p>
+    <div id="m-body"></div>
+    <div class="breath"><i id="m-bar"></i></div>
+    <button class="pill olive" id="m-go" disabled>take a breath…</button>
+  </div>
+</div>
+
+<div id="win" class="overlay" hidden>
+  <div class="win-card">
+    <svg viewBox="0 0 120 90" class="win-doodle" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M60 14l7 16 17 2-13 12 4 17-15-9-15 9 4-17-13-12 17-2z" fill="#f6c453"/>
+        <path d="M22 20l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM98 50l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM96 12v8M92 16h8M20 60v8M16 64h8"/>
+      </g>
+    </svg>
+    <h2 id="w-title"></h2>
+    <p id="w-sub"></p>
+    <div class="win-actions">
+      <button class="pill ghost" id="w-home">home</button>
+      <button class="pill olive" id="w-next">another one</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="plots.js"></script>
+<script src="arrows.js"></script>
+<script src="cube.js"></script>
+<script src="jewel.js"></script>
+<script>boot()</script>
+</body>
+</html>
