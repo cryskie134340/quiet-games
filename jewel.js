@@ -1,106 +1,137 @@
-/* facets — colour-by-number on a faceted gem picture, generated fresh every time */
-const JEWEL_PALETTES = [
-  ['#f6c453', '#f08a4b', '#d95d5d', '#a23e63', '#5c2a5e', '#2f2a55'],
-  ['#bfe6df', '#6cc4c1', '#2f9aa8', '#1f6f8c', '#1d4b73', '#162b4d'],
-  ['#e3e8a6', '#a8c66c', '#5fa35a', '#2f7d5b', '#1f5c50', '#163b3a'],
-  ['#f7c6d0', '#ee8fa8', '#d85a86', '#a53a78', '#6b2a6b', '#3a1f4f'],
-  ['#ffd6a5', '#f4e58a', '#b8e6a3', '#8fd8e8', '#a99cf0', '#f0a6dc']
-];
-const inPoly = (pts, x, y) => {
-  let c = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, yi] = pts[i], [xj, yj] = pts[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
-  }
-  return c;
-};
-const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .42 : .98; return [Math.cos(a) * r, Math.sin(a) * r + .04]; });
-/* shapes in a -1..1 box, y pointing down */
-const JEWEL_SHAPES = {
-  heart: (x, y) => { const X = x * 1.2, Y = -y * 1.2 + .15, a = X * X + Y * Y - 1; return a * a * a - X * X * Y * Y * Y <= 0; },
-  round: (x, y) => x * x + y * y <= .9,
-  gem: (x, y) => inPoly([[-.55, -.75], [.55, -.75], [.97, -.3], [0, .95], [-.97, -.3]], x, y),
-  star: (x, y) => inPoly(STAR, x, y),
-  moon: (x, y) => x * x + y * y <= .9 && (x - .42) ** 2 + (y + .12) ** 2 > .56,
-  flower: (x, y) => Math.hypot(x, y) <= .5 + .44 * Math.abs(Math.cos(2.5 * Math.atan2(y, x) + Math.PI / 2 * 2.5)),
-  drop: (x, y) => x * x + (y - .3) ** 2 <= .4 || inPoly([[0, -.97], [.56, .02], [-.56, .02]], x, y),
-  cat: (x, y) => (x / .86) ** 2 + ((y - .2) / .72) ** 2 <= 1 || inPoly([[-.82, -.95], [-.2, -.4], [-.84, .05]], x, y) || inPoly([[.82, -.95], [.2, -.4], [.84, .05]], x, y),
-  mushroom: (x, y) => (y <= 0 && (x / .95) ** 2 + ((y) / .85) ** 2 <= 1) || (Math.abs(x) <= .3 && y > 0 && y <= .9) || (y > .6 && (x / .42) ** 2 + ((y - .7) / .26) ** 2 <= 1),
-  leaf: (x, y) => { const u = (x + y) / 1.414, v = (x - y) / 1.414; return Math.abs(v) <= .55 * (1 - (u / .98) ** 2) && Math.abs(u) < .98; }
-};
+/* bead tray — a pixel picture whose beads are in the wrong places. tap a colour to send its beads home; extras wait in the tray */
+const BEAD_COLS = ['#e2474f', '#f39ab0', '#f4f0e6', '#5b2f96', '#2e8bd8', '#2f9e52', '#f2b632', '#7c1f2e', '#f08a3c', '#1f7f8c', '#e3419a'];
 const mix = (hex, to, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), a = p(hex), b = p(to); return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')'; };
-const lum = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000; };
 
-function jewelGen() {
-  const G = 11, cell = 100 / G, shape = JEWEL_SHAPES[pick(Object.keys(JEWEL_SHAPES))];
-  const P = []; for (let r = 0; r <= G; r++) for (let c = 0; c <= G; c++) P.push([c * cell + (Math.random() - .5) * cell * .55, r * cell + (Math.random() - .5) * cell * .55]);
-  const tris = [], id = (r, c) => r * (G + 1) + c;
-  for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
-    const a = id(r, c), b = id(r, c + 1), d = id(r + 1, c), e = id(r + 1, c + 1);
-    (Math.random() < .5 ? [[a, b, e], [a, e, d]] : [[a, b, d], [b, e, d]]).forEach(t => {
-      const pts = t.map(i => P[i]), cx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3, cy = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
-      if (shape(cx / 50 - 1, cy / 50 - 1)) tris.push({ pts, cx, cy });
-    });
+function beadPicture(G) {
+  let mask, n = 0;
+  for (let t = 0; t < 20 && n < G * G * .4; t++) { mask = shapeMask(G, pick(Object.keys(SHAPES)), .9); n = mask.reduce((a, b) => a + b, 0); }
+  /* rings: how many steps in from the edge each cell sits */
+  const dist = new Int16Array(G * G).fill(-1); let frontier = [];
+  for (let i = 0; i < G * G; i++) {
+    if (!mask[i]) continue; const r = i / G | 0, c = i % G;
+    if (D4.some(([dr, dc]) => { const rr = r + dr, cc = c + dc; return rr < 0 || cc < 0 || rr >= G || cc >= G || !mask[rr * G + cc]; })) { dist[i] = 1; frontier.push(i); }
   }
-  const pal = pick(JEWEL_PALETTES), n = pal.length, type = rnd(3), fx = (Math.random() - .5) * 40 + 50, fy = (Math.random() - .5) * 40 + 50, ang = Math.random() * 6.28, k = .05 + Math.random() * .03;
-  for (const t of tris) {
-    const dx = t.cx - fx, dy = t.cy - fy;
-    const f = type === 0 ? Math.hypot(dx, dy) * k * 1.3 : type === 1 ? (t.cx * Math.cos(ang) + t.cy * Math.sin(ang) + 150) * k : Math.atan2(dy, dx) / 6.283 * n + Math.hypot(dx, dy) * k;
-    t.col = ((Math.floor(f + (Math.random() - .5) * .7) % n) + n) % n;
+  while (frontier.length) {
+    const next = [];
+    for (const i of frontier) for (const [dr, dc] of D4) { const rr = (i / G | 0) + dr, cc = i % G + dc; if (rr < 0 || cc < 0 || rr >= G || cc >= G) continue; const j = rr * G + cc; if (mask[j] && dist[j] < 0) { dist[j] = dist[i] + 1; next.push(j); } }
+    frontier = next;
   }
-  const used = [...new Set(tris.map(t => t.col))].sort((a, b) => a - b);
-  tris.forEach(t => { t.col = used.indexOf(t.col); });
-  return { tris, colors: used.map(i => pal[i]) };
+  const w = G >= 22 ? 3 : 2, style = pick(['rings', 'halves', 'halves', 'quarters', 'stripes']), cells = [];
+  for (let i = 0; i < G * G; i++) {
+    if (!mask[i]) continue;
+    const gx = i % G, gy = i / G | 0, band = dist[i] === 1 ? 0 : Math.min(3, 1 + Math.floor((dist[i] - 2) / w));
+    let alt = false;
+    if (style === 'halves') alt = band >= 1 && gx >= G / 2;
+    else if (style === 'quarters') alt = band >= 2 && (gx >= G / 2) !== (gy >= G / 2);
+    else if (style === 'stripes') alt = band >= 2 && Math.floor((gx + gy) / 3) % 2 === 1;
+    cells.push({ gx, gy, band, t: alt ? 4 + band : band, b: -1 });
+  }
+  const count = {}; cells.forEach(c => { count[c.t] = (count[c.t] || 0) + 1; });
+  cells.forEach(c => { if (count[c.t] < 5) c.t = c.band; });
+  return cells;
+}
+function beadGen(G) {
+  let cells = beadPicture(G);
+  for (let t = 0; t < 12 && new Set(cells.map(c => c.t)).size < 4; t++) cells = beadPicture(G);
+  const pal = shuffle(BEAD_COLS.slice()), used = shuffle([...new Set(cells.map(c => c.t))]);
+  cells.forEach(c => { c.t = used.indexOf(c.t); });
+  /* scramble in chunks: line the cells up colour by colour and slide the beads along */
+  const order = cells.slice().sort((a, b) => a.t - b.t || a.gy - b.gy || a.gx - b.gx), m = order.length;
+  for (let tries = 0; tries < 30; tries++) {
+    const k = Math.floor(m * (.2 + Math.random() * .6));
+    order.forEach((c, i) => { c.b = order[(i + k) % m].t; });
+    if (cells.filter(c => c.b !== c.t).length > m * .45) break;
+  }
+  return { cells, colors: used.map(i => pal[i]) };
 }
 
 GAMES.jewel = {
-  title: 'facets', kicker: 'colour by number',
-  blurb: 'pick a colour, fill its numbers, and watch a little gem appear.',
-  rule: 'choose a colour below, then tap or drag across the matching numbers. the pieces waiting for your colour are lightly tinted.',
+  title: 'bead tray', kicker: 'bead sorting', sizes: ['medium', 'large'],
+  blurb: 'the beads are in the wrong spots. tap a colour to send them home and watch the picture appear.',
+  rule: 'each square shows the colour it wants. tap a bead and every bead of that colour heads for its open squares; any extras wait in the tray. beads leave the tray on their own as soon as there is room.',
   start(el, api) {
-    let J = jewelGen(); for (let i = 0; i < 20 && (J.tris.length < 60 || J.colors.length < 3); i++) J = jewelGen();
-    const { tris, colors } = J, PAPER = '#fbf7f1';
-    const svg = svgEl('svg', { class: 'jewel-svg', viewBox: '-2 -2 104 104' }, el);
-    const remain = colors.map((_, i) => tris.filter(t => t.col === i).length);
-    let sel = 0, left = tris.length;
-    tris.forEach((t, i) => {
-      t.el = svgEl('polygon', { points: t.pts.map(p => p.map(v => v.toFixed(2)).join(',')).join(' '), fill: PAPER, 'data-i': i }, svg);
+    const big = api.size() === 'large', G = big ? 26 : 18, PAPER = '#fbf7f1';
+    const { cells, colors } = beadGen(G);
+    let cap = big ? 24 : 12, done = false; const tray = [];
+    const cs = 77 / G, ox = (100 - G * cs) / 2, oy = .5, br = cs * .36;
+    const svg = svgEl('svg', { class: 'bead-svg', viewBox: '0 0 100 100' }, el);
+    const gCells = svgEl('g', {}, svg), gTray = svgEl('g', {}, svg), gFly = svgEl('g', { 'pointer-events': 'none' }, svg);
+    const bead = (parent, x, y, r, col, attrs = {}) => {
+      const g = svgEl('g', { class: 'bead', transform: `translate(${x} ${y})`, ...attrs }, parent);
+      svgEl('circle', { r, fill: col, stroke: mix(col, '#000000', .28), 'stroke-width': r * .16 }, g);
+      svgEl('circle', { cx: -r * .3, cy: -r * .32, r: r * .26, fill: '#ffffff', opacity: .55 }, g);
+      return g;
+    };
+    cells.forEach((c, i) => {
+      c.x = ox + (c.gx + .5) * cs; c.y = oy + (c.gy + .5) * cs;
+      c.g = svgEl('g', { 'data-i': i }, gCells);
+      c.rect = svgEl('rect', { x: c.x - cs / 2 + .08, y: c.y - cs / 2 + .08, width: cs - .16, height: cs - .16, rx: cs * .16 }, c.g);
     });
-    tris.forEach(t => { t.tx = svgEl('text', { x: t.cx.toFixed(2), y: t.cy.toFixed(2) }, svg); t.tx.textContent = t.col + 1; });
-    const tray = api.tray();
-    const paint = () => {
-      tris.forEach(t => { if (!t.done) t.el.setAttribute('fill', t.col === sel ? mix(colors[sel], PAPER, .68) : PAPER); });
-      tray.innerHTML = colors.map((c, i) => `<button class="sw ${i === sel ? 'on' : ''} ${remain[i] ? '' : 'fin'}" data-c="${i}" style="background:${c};color:${lum(c) > 150 ? '#2b2622' : '#fff'}">${remain[i] ? i + 1 : '✓'}${remain[i] ? `<small>${remain[i]}</small>` : ''}</button>`).join('');
+    const slot = k => { const rows = Math.ceil(cap / 12), py = Math.min(6, 19.5 / rows); return { x: 17 + (k % 12) * 6, y: 80.3 + py * (.5 + Math.floor(k / 12)), r: Math.min(6, py) * .4 }; };
+    const drawCell = c => {
+      const col = colors[c.t], home = c.b === c.t;
+      c.rect.setAttribute('fill', c.b < 0 ? mix(col, '#000000', .3) : home ? mix(col, '#000000', .08) : col);
+      if (c.bd) { c.bd.remove(); c.bd = null; }
+      if (c.b >= 0) c.bd = bead(c.g, c.x, c.y, br, colors[c.b]);
     };
-    tray.onclick = e => { const b = e.target.closest('.sw'); if (b) { sel = +b.dataset.c; paint(); } };
-    const fill = t => {
-      t.done = true; t.tx.remove(); t.el.classList.add('done'); t.el.classList.remove('pulse');
-      const s = Math.random(); t.el.setAttribute('fill', s < .5 ? mix(colors[t.col], '#ffffff', s * .36) : mix(colors[t.col], '#000000', (s - .5) * .3));
-      t.el.animate({ transform: ['scale(.6)', 'scale(1.12)', 'scale(1)'] }, { duration: 260 });
-      remain[t.col]--; left--;
-      if (!remain[t.col]) { const nx = remain.findIndex(r => r > 0); if (nx >= 0) sel = nx; }
-      paint();
-      if (!left) { svg.classList.add('finished'); api.win(); }
+    const drawTray = () => {
+      gTray.innerHTML = '';
+      const rows = Math.ceil(cap / 12), py = Math.min(6, 19.5 / rows);
+      svgEl('rect', { x: 12.5, y: 79.6, width: 75, height: py * rows + 1.4, rx: 2.4, fill: '#f3e3cf', stroke: '#d9c3a6', 'stroke-width': .25 }, gTray);
+      for (let k = 0; k < cap; k++) { const s = slot(k); svgEl('circle', { cx: s.x, cy: s.y, r: s.r, fill: '#e6cfb0' }, gTray); if (k < tray.length) bead(gTray, s.x, s.y, s.r, colors[tray[k]]); }
     };
-    const triAt = e => { const p = document.elementFromPoint(e.clientX, e.clientY); return p && p.dataset && p.dataset.i != null && p.tagName === 'polygon' ? tris[+p.dataset.i] : null; };
-    let drag = false;
-    el.addEventListener('pointerdown', e => {
-      const t = triAt(e); drag = true; if (!t || t.done) return; e.preventDefault();
-      if (t.col === sel) fill(t);
-      else {
-        t.el.classList.remove('wob'); void t.el.getBoundingClientRect(); t.el.classList.add('wob');
-        api.oops(pick([`that one's a ${t.col + 1}`, `close! it wants colour ${t.col + 1}`, `not this colour, try ${t.col + 1}`]));
+    const drawAll = () => { cells.forEach(drawCell); drawTray(); };
+    let flights = 0, redrawT;
+    const fly = (from, to, col) => {
+      const g = bead(gFly, from.x, from.y, br, colors[col]), delay = Math.min(flights++ * 9, 380);
+      g.animate({ transform: [`translate(${from.x}px,${from.y}px)`, `translate(${to.x}px,${to.y}px)`] }, { duration: 300, delay, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both' }).onfinish = () => g.remove();
+      clearTimeout(redrawT); redrawT = setTimeout(() => { flights = 0; drawAll(); }, delay + 310);
+    };
+    const hide = c => { if (c.bd) { c.bd.remove(); c.bd = null; } };
+    const stuck = () => tray.length >= cap && !cells.some(c => c.b >= 0 && c.b !== c.t && cells.some(q => q.b < 0 && q.t === c.b));
+    const htmlTray = api.tray();
+    const makeRoom = () => api.moment(() => { cap += 12; htmlTray.innerHTML = ''; drawAll(); api.toast('twelve more spots in the tray'); });
+    htmlTray.onclick = e => { if (e.target.closest('#room')) makeRoom(); };
+    const after = () => {
+      /* beads waiting in the tray drop into any square of their colour that has opened up */
+      for (let k = 0; k < tray.length; k++) {
+        const X = tray[k], d = cells.find(q => q.b < 0 && q.t === X);
+        if (d) { fly(slot(k), d, X); d.b = X; tray.splice(k, 1); k--; }
       }
-    });
-    el.addEventListener('pointermove', e => { if (!drag || (e.pointerType === 'mouse' && !e.buttons)) return; const t = triAt(e); if (t && !t.done && t.col === sel) fill(t); });
-    const stop = () => { drag = false; }; el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
-    this._hint = () => {
-      const t = tris.find(x => !x.done && x.col === sel) || tris.find(x => !x.done); if (!t) return;
-      sel = t.col; paint(); t.el.classList.add('pulse'); svg.appendChild(t.el); svg.appendChild(t.tx);
-      setTimeout(() => t.el.classList.remove('pulse'), 3600);
-      api.toast(`look for the wiggling ${t.col + 1}`);
+      if (!done && !tray.length && cells.every(c => c.b === c.t)) { done = true; svg.classList.add('finished'); api.status(''); api.win(); return; }
+      api.status(cells.filter(c => c.b !== c.t).length + ' to go');
+      htmlTray.innerHTML = stuck() ? '<button class="pill olive" id="room">the tray is full · make room</button>' : '';
     };
-    paint();
+    const tap = c => {
+      if (done || c.b < 0) return;
+      if (c.b === c.t) { c.bd && c.bd.animate({ transform: [`translate(${c.x}px,${c.y}px) scale(1)`, `translate(${c.x}px,${c.y}px) scale(1.25)`, `translate(${c.x}px,${c.y}px) scale(1)`] }, { duration: 220 }); return; }
+      const X = c.b, src = cells.filter(q => q.b === X && q.t !== X).sort((a, b) => Math.hypot(a.gx - c.gx, a.gy - c.gy) - Math.hypot(b.gx - c.gx, b.gy - c.gy));
+      const open = cells.filter(q => q.b < 0 && q.t === X); let moved = 0;
+      for (const s of src) {
+        if (open.length) { const d = open.shift(); fly(s, d, X); s.b = -1; hide(s); d.b = X; }
+        else if (tray.length < cap) { tray.push(X); fly(s, slot(tray.length - 1), X); s.b = -1; hide(s); }
+        else break;
+        moved++;
+      }
+      if (!moved) api.oops(pick(['no room for those yet', 'the tray is full. try another colour', 'nowhere for those to go just yet']));
+      after();
+    };
+    el.addEventListener('pointerdown', e => { const g = e.target.closest ? e.target.closest('[data-i]') : null; if (g) { e.preventDefault(); tap(cells[+g.dataset.i]); } });
+    this._hint = () => {
+      if (done) return;
+      if (stuck()) return makeRoom();
+      let best = -1, score = -1;
+      colors.forEach((_, X) => {
+        const mis = cells.filter(c => c.b === X && c.t !== X).length; if (!mis) return;
+        const open = cells.filter(c => c.b < 0 && c.t === X).length, room = cap - tray.length;
+        const sc = Math.min(mis, open) * 10 + (mis - open <= room ? 5 : 0) - Math.max(0, mis - open) * .01;
+        if (sc > score) { score = sc; best = X; }
+      });
+      if (best < 0) return;
+      cells.forEach(c => { if (c.b === best && c.t !== best && c.bd) { c.bd.classList.add('pulse'); } });
+      api.toast('try the glowing ones');
+    };
+    drawAll(); after();
   },
   hint() { this._hint && this._hint(); }
 };

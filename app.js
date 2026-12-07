@@ -31,12 +31,17 @@ const api = {
     const [a, b] = pick(WINS); $('#w-title').textContent = a; $('#w-sub').textContent = b;
     setTimeout(() => { $('#win').hidden = false; }, 700);
   },
-  tray: () => $('#tray')
+  tray: () => $('#tray'),
+  size: () => store.get('size_' + curId, 'medium'),
+  status(t) { $('#g-kicker').textContent = cur.kicker + (t ? ' · ' + t : ''); },
+  moment: fn => hintMoment(fn)
 };
 
 function newPuzzle() {
   const b = $('#board'); b.replaceWith(b.cloneNode(false)); // drop old listeners
-  const board = $('#board'); board.className = 'board ' + curId; $('#tray').innerHTML = '';
+  const board = $('#board'); board.className = 'board ' + curId; $('#tray').innerHTML = ''; $('#tray').onclick = null; api.status('');
+  const sz = api.size();
+  $('#sizes').innerHTML = (cur.sizes || []).map(k => `<button class="pill ${k === sz ? 'on' : 'ghost'}" data-size="${k}">${k}</button>`).join('');
   cur.start(board, api);
 }
 function openGame(id) {
@@ -153,6 +158,7 @@ function boot() {
   $('#hl-open').onclick = () => { const f = $('#hl-form'); f.hidden = !f.hidden; if (!f.hidden) $('#hl-input').focus(); };
   $('#hl-load').onclick = () => loadQuotes($('#hl-input').value);
   if (/^#[0-9a-f]{20,40}$/i.test(location.hash)) { loadQuotes(location.hash); history.replaceState(null, '', location.pathname); }
+  $('#sizes').addEventListener('click', e => { const b = e.target.closest('[data-size]'); if (b && cur) { store.set('size_' + curId, b.dataset.size); newPuzzle(); } });
   $('#back').onclick = goHome;
   $('#again').onclick = newPuzzle;
   $('#hint').onclick = () => { if (cur) hintMoment(() => cur.hint()); };

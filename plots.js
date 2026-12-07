@@ -6,7 +6,7 @@ const STAMPS = {
 };
 function stampSVG(k) { return `<svg viewBox="0 0 40 40" fill="none" stroke="#2b2622" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${STAMPS[k] || STAMPS.sprout}</svg>`; }
 
-const BEDS = ['#dcefe9', '#f3c9bf', '#c9dde8', '#f5e3a6', '#ddd2ee', '#cfe0b4', '#f6d5ad', '#ead9c8', '#f4c9d8'];
+const BEDS = ['#dcefe9', '#f3c9bf', '#c9dde8', '#f5e3a6', '#ddd2ee', '#cfe0b4', '#f6d5ad', '#ead9c8', '#f4c9d8', '#bfd9d2', '#e9c7a4'];
 
 function plotsRandSol(N) {
   const c = [], used = new Set();
@@ -31,35 +31,56 @@ function plotsGrow(N, sol) {
   }
   return reg;
 }
-function plotsCount(N, reg, cap) {
-  const colU = new Uint8Array(N), regU = new Uint8Array(N); let n = 0, prev = -9;
+function plotsSolve(N, reg, cap) {
+  const colU = new Uint8Array(N), regU = new Uint8Array(N), cur = new Int8Array(N), out = [];
   const go = r => {
-    if (r === N) { n++; return; }
-    const p = prev;
-    for (let c = 0; c < N && n < cap; c++) {
+    if (r === N) { out.push(Array.from(cur)); return; }
+    for (let c = 0; c < N && out.length < cap; c++) {
       const g = reg[r * N + c];
-      if (colU[c] || regU[g] || Math.abs(p - c) < 2) continue;
-      colU[c] = regU[g] = 1; prev = c; go(r + 1); colU[c] = regU[g] = 0; prev = p;
+      if (colU[c] || regU[g] || (r && Math.abs(cur[r - 1] - c) < 2)) continue;
+      colU[c] = regU[g] = 1; cur[r] = c; go(r + 1); colU[c] = regU[g] = 0;
     }
   };
-  go(0); return n;
+  go(0); return out;
 }
+function plotsConnected(N, reg, g, sol) {
+  let total = 0; for (let i = 0; i < N * N; i++) if (reg[i] === g) total++;
+  const seen = new Uint8Array(N * N), q = [g * N + sol[g]]; seen[q[0]] = 1; let n = 0;
+  while (q.length) {
+    const i = q.pop(); n++;
+    for (const [dr, dc] of D4) { const r = (i / N | 0) + dr, c = i % N + dc; if (r < 0 || c < 0 || r >= N || c >= N) continue; const j = r * N + c; if (!seen[j] && reg[j] === g) { seen[j] = 1; q.push(j); } }
+  }
+  return n === total;
+}
+/* start from a random layout, then nudge bed borders until exactly one solution is left */
 function plotsGen(N) {
-  for (let t = 0; t < 60000; t++) {
+  for (let t = 0; t < 300; t++) {
     const sol = plotsRandSol(N); if (!sol) continue;
     const reg = plotsGrow(N, sol);
-    if (plotsCount(N, reg, 2) === 1) return { N, sol, reg };
+    for (let step = 0; step < 500; step++) {
+      const S = plotsSolve(N, reg, 2);
+      if (S.length === 1) return { N, sol, reg };
+      const A = S.find(x => x.some((c, r) => c !== sol[r])); if (!A) break;
+      let moved = false;
+      for (const r of shuffle([...Array(N).keys()].filter(r => A[r] !== sol[r]))) {
+        const i = r * N + A[r], g = reg[i];
+        const ngs = shuffle(D4.map(([dr, dc]) => { const rr = r + dr, cc = A[r] + dc; return rr < 0 || cc < 0 || rr >= N || cc >= N ? -1 : reg[rr * N + cc]; }).filter(x => x >= 0 && x !== g));
+        if (!ngs.length) continue;
+        reg[i] = ngs[0]; if (plotsConnected(N, reg, g, sol)) { moved = true; break; } reg[i] = g;
+      }
+      if (!moved) break;
+    }
   }
   return null;
 }
 
 GAMES.plots = {
-  title: 'garden plots', kicker: 'logic',
+  title: 'garden plots', kicker: 'logic', sizes: ['medium', 'large'],
   blurb: 'plant one in every row, column and coloured bed. give them room to grow.',
   rule: 'tap once to pencil a dot, twice to plant. one in every row, column and coloured bed, and no two touching, not even on the diagonal.',
   start(el, api) {
-    const N = pick([6, 7, 7, 7, 8]);
-    const P = plotsGen(N) || plotsGen(6);
+    const N = api.size() === 'large' ? pick([9, 10, 10]) : pick([7, 7, 8]);
+    const P = plotsGen(N) || plotsGen(7);
     const n = P.N, st = new Int8Array(n * n), stamp = store.get('stamp', 'sprout');
     const cols = shuffle(BEDS.slice());
     const grid = document.createElement('div'); grid.className = 'plots-grid';
