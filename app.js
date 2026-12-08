@@ -39,7 +39,7 @@ const api = {
 
 function newPuzzle() {
   const b = $('#board'); b.replaceWith(b.cloneNode(false)); // drop old listeners
-  const board = $('#board'); board.className = 'board ' + curId; $('#tray').innerHTML = ''; $('#tray').onclick = null; api.status('');
+  const board = $('#board'); board.removeAttribute('style'); board.className = 'board ' + curId; $('#tray').innerHTML = ''; $('#tray').onclick = null; api.status('');
   const sz = api.size();
   $('#sizes').innerHTML = (cur.sizes || []).map(k => `<button class="pill ${k === sz ? 'on' : 'ghost'}" data-size="${k}">${k}</button>`).join('');
   cur.start(board, api);

@@ -149,6 +149,10 @@ h1,h2,h3{font-family:var(--head);font-weight:600;margin:0;letter-spacing:.01em}
 .bead-svg.finished{animation:shine 1.6s}
 @keyframes shine{30%{filter:brightness(1.2) saturate(1.2)}}
 .bead.pulse circle:first-child{animation:bp .7s 6;transform-box:fill-box;transform-origin:center}
+.bead circle:first-child{transform-box:fill-box;transform-origin:center;transition:transform .12s}
+.bead.sel circle:first-child{transform:scale(1.22);stroke:#2b2622}
+.bead-svg rect.want{animation:want .7s 6}
+@keyframes want{50%{fill:#fff}}
 @keyframes bp{50%{transform:scale(1.35);stroke:#2b2622}}
 
 /* highlights import */
