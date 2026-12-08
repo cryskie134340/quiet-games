@@ -114,9 +114,12 @@ h1,h2,h3{font-family:var(--head);font-weight:600;margin:0;letter-spacing:.01em}
 @keyframes glow{0%,100%{filter:drop-shadow(0 0 0 rgba(181,192,42,0))}50%{filter:drop-shadow(0 0 7px rgba(150,165,0,.95))}}
 
 /* plots */
-.plots-grid{display:grid;width:100%;height:100%;border:2.5px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--ink)}
-.cell{position:relative;display:grid;place-items:center;border:0 solid var(--ink)}
-.cell .dot{width:16%;height:16%;border-radius:50%;background:rgba(43,38,34,.45)}
+.plots-grid{display:grid;width:100%;height:100%;gap:1%}
+.cell{position:relative;display:grid;place-items:center;border-radius:22%;box-shadow:inset 0 -.32em 0 rgba(43,38,34,.2),inset 0 .14em 0 rgba(255,255,255,.5),0 1.5px 2px rgba(43,38,34,.28)}
+.cell>*{margin-top:-8%}
+.cell.nope{animation:wobble .5s}.cell.nope .dot{background:#c0563f}
+.cell.home svg{animation:pop .3s}
+.cell .dot{width:18%;height:18%;border-radius:50%;background:rgba(43,38,34,.6)}
 .cell svg{width:74%;height:74%;animation:pop .28s}
 .cell.clash svg{animation:wobble .5s}
 .cell.clash::after{content:"";position:absolute;inset:9%;border:2px dashed #c0563f;border-radius:50%;opacity:.8}
@@ -140,6 +143,7 @@ h1,h2,h3{font-family:var(--head);font-weight:600;margin:0;letter-spacing:.01em}
 .cvis{fill:none;stroke:var(--ink);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .chead{fill:var(--ink);stroke:var(--ink);stroke-width:.7;stroke-linejoin:round;cursor:pointer}
 .chit{fill:none;stroke:transparent;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke;cursor:pointer}
+.fine .cvis{stroke-width:1.45}.fine .chead{stroke-width:.4}
 .cvis.glow{stroke:#3f9a2f;stroke-width:3}.chead.glow{fill:#3f9a2f;stroke:#3f9a2f}
 .cvis.blush{stroke:#d9583b}.chead.blush{fill:#d9583b;stroke:#d9583b}
 

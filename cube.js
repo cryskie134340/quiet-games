@@ -26,7 +26,7 @@ function cubeGen(N, maxLen) {
   }
   const adjC = cells.map(c => tang(c.f).map(tt => { const o = cubeStep(N, c.f, c.p, tt); return { to: idx.get(cubeKey(o.f, o.p)), out: axIdx(tt), in: axIdx(o.t) }; }));
   const rayOf = (i, k) => { const c = cells[i], t = AX[k], out = []; let q = V3.add(c.p, t); while (Math.abs(V3.dot(q, t)) < H) { out.push(idx.get(cubeKey(c.f, q))); q = V3.add(q, t); } return out; };
-  const res = tangle(cells.length, cells.map((_, i) => i), i => adjC[i], rayOf, i => tang(cells[i].f).map(axIdx), maxLen);
+  const res = tangleBest(cells.length, cells.map((_, i) => i), i => adjC[i], rayOf, i => tang(cells[i].f).map(axIdx), maxLen);
   const occ = new Map();
   const snakes = res.map((S, si) => ({
     nodes: S.nodes.map(n => { const c = cells[n.id]; occ.set(cubeKey(c.f, c.p), si); return { f: c.f, p: c.p, in: n.in < 0 ? null : AX[n.in], out: n.out < 0 ? null : AX[n.out] }; }),
@@ -40,10 +40,10 @@ GAMES.cube = {
   blurb: 'arrows wrapped all around a cube. spin it and slide each one off the edge.',
   rule: 'drag to spin the cube. tap an arrow and it slides straight off the edge of its face, if nothing on that face is in its way.',
   start(el, api) {
-    const big = api.size() === 'large', N = big ? pick([10, 11]) : pick([7, 8]), H = N / 2;
-    const { snakes, occ } = cubeGen(N, big ? 10 : 8);
+    const big = api.size() === 'large', N = big ? pick([13, 14]) : pick([10, 11]), H = N / 2;
+    const { snakes, occ } = cubeGen(N, big ? 14 : 12);
     const W = el.clientWidth || 600, S = W * .56, cell = 10;
-    const root = document.createElement('div'); root.className = 'cube-root'; el.appendChild(root);
+    const root = document.createElement('div'); root.className = 'cube-root' + (big ? ' fine' : ''); el.appendChild(root);
     let R = new DOMMatrix().rotateAxisAngle(1, 0, 0, -26).rotateAxisAngle(0, 1, 0, -36);
     const apply = () => { root.style.transform = R.toString(); }; apply();
     const SHADE = ['#fbf7f1', '#f1e9de', '#f7f1e8', '#ece3d6', '#fffdf9', '#f4ecdf'];

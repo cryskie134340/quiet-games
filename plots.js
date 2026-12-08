@@ -6,7 +6,7 @@ const STAMPS = {
 };
 function stampSVG(k) { return `<svg viewBox="0 0 40 40" fill="none" stroke="#2b2622" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${STAMPS[k] || STAMPS.sprout}</svg>`; }
 
-const BEDS = ['#dcefe9', '#f3c9bf', '#c9dde8', '#f5e3a6', '#ddd2ee', '#cfe0b4', '#f6d5ad', '#ead9c8', '#f4c9d8', '#bfd9d2', '#e9c7a4'];
+const BEDS = ['#7ccbb5', '#f2907c', '#7db4e6', '#f6d360', '#b79cdc', '#a6d16c', '#f6a64c', '#f5a6c8', '#c7a07c', '#9ba9bb'];
 
 function plotsRandSol(N) {
   const c = [], used = new Set();
@@ -77,7 +77,7 @@ function plotsGen(N) {
 GAMES.plots = {
   title: 'garden plots', kicker: 'logic', sizes: ['medium', 'large'],
   blurb: 'plant one in every row, column and coloured bed. give them room to grow.',
-  rule: 'tap once to pencil a dot, twice to plant. one in every row, column and coloured bed, and no two touching, not even on the diagonal.',
+  rule: 'tap to pencil a dot, double tap to plant. one in every row, column and coloured bed, and no two touching, not even on the diagonal.',
   start(el, api) {
     const N = api.size() === 'large' ? pick([9, 10, 10]) : pick([7, 7, 8]);
     const P = plotsGen(N) || plotsGen(7);
@@ -89,9 +89,6 @@ GAMES.plots = {
     for (let i = 0; i < n * n; i++) {
       const r = i / n | 0, c = i % n, d = document.createElement('div'); d.className = 'cell'; d.dataset.i = i;
       d.style.background = cols[P.reg[i] % cols.length];
-      const w = (rr, cc) => (rr < 0 || cc < 0 || rr >= n || cc >= n) ? '0' : P.reg[rr * n + cc] !== P.reg[i] ? '1.5px' : '.5px';
-      d.style.borderWidth = `${w(r - 1, c)} ${w(r, c + 1)} ${w(r + 1, c)} ${w(r, c - 1)}`;
-      d.style.borderColor = 'rgba(43,38,34,.85)';
       cells.push(d); grid.appendChild(d);
     }
     el.appendChild(grid);
@@ -99,40 +96,37 @@ GAMES.plots = {
     const draw = i => { cells[i].innerHTML = st[i] === 1 ? '<span class="dot"></span>' : st[i] === 2 ? stampSVG(stamp) : ''; };
     const clashWhy = (a, b) => {
       const ar = a / n | 0, ac = a % n, br = b / n | 0, bc = b % n;
-      if (ar === br) return 'two in the same row';
-      if (ac === bc) return 'two in the same column';
-      if (Math.abs(ar - br) < 2 && Math.abs(ac - bc) < 2) return 'those two are a bit too cosy';
+      if (ar === br) return 'that row already has one';
+      if (ac === bc) return 'that column already has one';
+      if (Math.abs(ar - br) < 2 && Math.abs(ac - bc) < 2) return 'too cosy next to that one';
       if (P.reg[a] === P.reg[b]) return 'that bed already has one';
       return null;
     };
-    const check = justPlaced => {
-      const S = []; for (let i = 0; i < n * n; i++) if (st[i] === 2) S.push(i);
-      const bad = new Set(); let why = null;
-      for (let a = 0; a < S.length; a++) for (let b = a + 1; b < S.length; b++) {
-        const w = clashWhy(S[a], S[b]); if (w) { bad.add(S[a]); bad.add(S[b]); if (S[a] === justPlaced || S[b] === justPlaced) why = why || w; }
-      }
-      cells.forEach((c, i) => c.classList.toggle('clash', bad.has(i)));
-      if (why) api.oops(why);
-      if (!done && S.length === n && !bad.size) { done = true; api.win(); }
+    const shake = (i, cls) => { const c = cells[i]; c.classList.remove(cls); void c.offsetWidth; c.classList.add(cls); setTimeout(() => c.classList.remove(cls), 700); };
+    const check = () => { let k = 0; for (let i = 0; i < n * n; i++) if (st[i] === 2) k++; if (!done && k === n) { done = true; api.win(); } };
+    /* a plant only takes root on its true square; anywhere else it turns into a dot */
+    const plant = i => {
+      if (P.sol[i / n | 0] === i % n) { st[i] = 2; draw(i); check(); return; }
+      st[i] = 1; draw(i); shake(i, 'nope');
+      let why = null; for (let j = 0; j < n * n && !why; j++) if (st[j] === 2) why = clashWhy(i, j);
+      api.oops(why || pick(['not this one. dotted it for you', 'nothing grows here. dotted instead', "this isn't its spot. left a dot"]));
     };
     this._hint = () => {
       if (done) return;
-      for (let i = 0; i < n * n; i++) if (st[i] === 2 && P.sol[i / n | 0] !== i % n) {
-        const c = cells[i]; c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge');
-        setTimeout(() => c.classList.remove('nudge'), 1700);
-        return api.toast("this one isn't quite home yet");
-      }
       const rows = shuffle([...Array(n).keys()]).filter(r => st[r * n + P.sol[r]] !== 2);
       if (!rows.length) return;
       const i = rows[0] * n + P.sol[rows[0]]; st[i] = 2; draw(i);
       cells[i].classList.add('gift'); setTimeout(() => cells[i].classList.remove('gift'), 3800);
-      api.toast('one planted for you'); check(-1);
+      api.toast('one planted for you'); check();
     };
-    let drag = false;
+    let drag = false, last = null;
     const cellAt = e => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest ? t.closest('.cell') : null; };
     el.addEventListener('pointerdown', e => {
       const c = cellAt(e); if (!c || done) return; e.preventDefault();
-      const i = +c.dataset.i; st[i] = (st[i] + 1) % 3; draw(i); drag = st[i] === 1; check(st[i] === 2 ? i : -1);
+      const i = +c.dataset.i, now = performance.now(); drag = false;
+      if (st[i] === 2) { shake(i, 'home'); last = null; return; }
+      if (last && last.i === i && now - last.t < 550) { last = null; plant(i); return; }
+      st[i] = st[i] ? 0 : 1; draw(i); drag = st[i] === 1; last = { i, t: now };
     });
     el.addEventListener('pointermove', e => {
       if (!drag || !e.buttons && e.pointerType === 'mouse') return;

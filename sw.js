@@ -1,4 +1,4 @@
-const C='quiet-games-v4';
+const C='quiet-games-v5';
 const FILES=['./','index.html','style.css','app.js','plots.js','arrows.js','cube.js','jewel.js','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
