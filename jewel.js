@@ -1,5 +1,5 @@
 /* bead tray — a pixel picture whose beads are in the wrong places.
-   tap a bead to pick up its colour, then tap the tray to pull them in (nearest first, like beads on a string),
+   tap a bead to pick up its group (touching beads of one colour), then tap the tray to pull them in (nearest first, like beads on a string),
    or tap an open square of that colour to pour them in from there. nothing moves on its own. */
 const BEAD_COLS = ['#e2474f', '#f39ab0', '#f4f0e6', '#5b2f96', '#2e8bd8', '#2f9e52', '#f2b632', '#7c1f2e', '#f08a3c', '#1f7f8c', '#e3419a', '#a8d65c', '#9fd3f2', '#8a5a2b', '#1d2f6f', '#3a3340'];
 const mix = (hex, to, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), a = p(hex), b = p(to); return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')'; };
@@ -62,7 +62,7 @@ function beadChain(list, origin) {
 GAMES.jewel = {
   title: 'bead tray', kicker: 'bead sorting', sizes: ['medium', 'large'],
   blurb: 'the beads are in the wrong spots. scoop up a colour, find where it belongs, and pour it in.',
-  rule: 'each square shows the colour it wants. tap a bead to pick up that colour, then tap the tray to pull in as many as fit, or tap an open square of that colour to pour them in from there.',
+  rule: 'each square shows the colour it wants. tap a bead to pick up its group of touching beads, then tap the tray to pull in as many as fit, or tap an open square of that colour to pour them in from there.',
   start(el, api) {
     const big = api.size() === 'large', G = big ? 36 : 26;
     const { cells, colors } = beadGen(G);
@@ -86,7 +86,14 @@ GAMES.jewel = {
     });
     const rows = () => Math.ceil(cap / 12), pitch = () => Math.min(6, 24 / rows());
     const slot = k => ({ x: 17 + (k % 12) * 6, y: TY + .9 + pitch() * (.5 + Math.floor(k / 12)), r: pitch() * .4 });
-    const isSel = c => sel && sel.from === 'board' && c.b === sel.col && c.b !== c.t;
+    const at = new Map(cells.map(c => [c.gy * G + c.gx, c]));
+    /* the group a bead belongs to: out-of-place beads of its colour that touch, side to side */
+    const groupOf = c => {
+      const set = new Set([c]), q = [c];
+      while (q.length) { const a = q.pop(); for (const [dr, dc] of D4) { const n = a.gx + dc >= 0 && a.gx + dc < G ? at.get((a.gy + dr) * G + a.gx + dc) : null; if (n && !set.has(n) && !n.wait && n.b === c.b && n.b !== n.t) { set.add(n); q.push(n); } } }
+      return set;
+    };
+    const isSel = c => sel && sel.from === 'board' && sel.set.has(c);
     const drawCell = c => {
       const col = colors[c.t], home = c.b === c.t, shown = c.b >= 0 && !c.wait;
       c.rect.setAttribute('fill', !shown ? mix(col, '#000000', .32) : home ? mix(col, '#000000', .08) : col);
@@ -103,10 +110,10 @@ GAMES.jewel = {
       }
     };
     const drawSel = () => { cells.forEach(c => { if (c.bd) c.bd.classList.toggle('sel', !!isSel(c)); }); drawTray(); };
-    let batch = 0;
+    let batch = 0, step = 7;
     const fly = (from, to, col, done) => {
-      const g = bead(gFly, 0, 0, br, colors[col]), delay = Math.min(batch++ * 7, 520);
-      g.animate({ transform: [`translate(${from.x}px,${from.y}px)`, `translate(${to.x}px,${to.y}px)`] }, { duration: 280, delay, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both' }).onfinish = () => { g.remove(); done(); };
+      const g = bead(gFly, 0, 0, br, colors[col]), delay = batch++ * step;
+      g.animate({ transform: [`translate(${from.x}px,${from.y}px)`, `translate(${to.x}px,${to.y}px)`] }, { duration: 300, delay, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'both' }).onfinish = () => { g.remove(); done(); };
     };
     const land = (from, c, col) => { c.b = col; c.wait++; fly(from, c, col, () => { c.wait--; drawCell(c); }); };
     const open = col => cells.filter(q => q.b < 0 && q.t === col);
@@ -127,7 +134,7 @@ GAMES.jewel = {
     const scoop = () => {
       const room = cap - tray.length;
       if (room <= 0) return api.oops(pick(['the tray is full', 'no room in the tray just now']));
-      const src = beadChain(loose(sel.col), sel.origin).slice(0, room), col = sel.col;
+      const src = beadChain([...sel.set], sel.origin).slice(0, room), col = sel.col; step = Math.min(26, 1300 / src.length);
       src.forEach(s => { tray.push(col); trayWait++; const k = tray.length - 1; s.b = -1; drawCell(s); fly(s, slot(k), col, () => { trayWait--; drawTray(); }); });
       after();
     };
@@ -135,11 +142,11 @@ GAMES.jewel = {
     const pour = at => {
       const col = sel.col, dests = open(col).sort((a, b) => ((a.gx - at.gx) ** 2 + (a.gy - at.gy) ** 2) - ((b.gx - at.gx) ** 2 + (b.gy - at.gy) ** 2));
       if (sel.from === 'board') {
-        const src = beadChain(loose(col), sel.origin).slice(0, dests.length);
+        const src = beadChain([...sel.set], sel.origin).slice(0, dests.length); step = Math.min(26, 1300 / (src.length || 1));
         src.forEach((s, i) => { s.b = -1; drawCell(s); land({ x: s.x, y: s.y }, dests[i], col); });
       } else {
         const idx = tray.map((x, k) => x === col ? k : -1).filter(k => k >= 0).sort((a, b) => Math.abs(a - sel.origin) - Math.abs(b - sel.origin)).slice(0, dests.length);
-        idx.forEach((k, i) => land(slot(k), dests[i], col));
+        step = Math.min(26, 1300 / (idx.length || 1)); idx.forEach((k, i) => land(slot(k), dests[i], col));
         idx.sort((a, b) => b - a).forEach(k => tray.splice(k, 1));
       }
       after();
@@ -150,7 +157,7 @@ GAMES.jewel = {
       if (cg) {
         e.preventDefault(); const c = cells[+cg.dataset.i];
         if (c.b >= 0 && c.b === c.t) { c.bd && c.bd.firstChild.animate({ transform: ['scale(1)', 'scale(1.3)', 'scale(1)'] }, { duration: 220 }); return; }
-        if (c.b >= 0) { sel = sel && sel.from === 'board' && sel.origin === c ? null : { from: 'board', col: c.b, origin: c }; drawSel(); return; }
+        if (c.b >= 0) { sel = sel && sel.from === 'board' && sel.set.has(c) ? null : { from: 'board', col: c.b, origin: c, set: groupOf(c) }; drawSel(); return; }
         if (c.wait) return;
         if (!sel) return api.toast('pick up some beads first');
         if (c.t !== sel.col) return api.oops(pick(['that square wants a different colour', 'not their spot. look for the matching squares', 'close, but that one is for another colour']));

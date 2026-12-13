@@ -40,10 +40,10 @@ GAMES.cube = {
   blurb: 'arrows wrapped all around a cube. spin it and slide each one off the edge.',
   rule: 'drag to spin the cube. tap an arrow and it slides straight off the edge of its face, if nothing on that face is in its way.',
   start(el, api) {
-    const big = api.size() === 'large', N = big ? pick([13, 14]) : pick([10, 11]), H = N / 2;
-    const { snakes, occ } = cubeGen(N, big ? 14 : 12);
+    const big = api.size() === 'large', N = big ? pick([16, 17]) : pick([13, 14]), H = N / 2;
+    const { snakes, occ } = cubeGen(N, 12);
     const W = el.clientWidth || 600, S = W * .56, cell = 10;
-    const root = document.createElement('div'); root.className = 'cube-root' + (big ? ' fine' : ''); el.appendChild(root);
+    const root = document.createElement('div'); root.className = 'cube-root' + (big ? ' finer' : ' fine'); el.appendChild(root);
     let R = new DOMMatrix().rotateAxisAngle(1, 0, 0, -26).rotateAxisAngle(0, 1, 0, -36);
     const apply = () => { root.style.transform = R.toString(); }; apply();
     const SHADE = ['#fbf7f1', '#f1e9de', '#f7f1e8', '#ece3d6', '#fffdf9', '#f4ecdf'];

@@ -33,7 +33,7 @@ function tangle(nCells, ids, adj, rayOf, dirs, maxLen) {
   const owner = new Int32Array(nCells).fill(-1); let snakes = [];
   for (const st of shuffle(ids.slice())) {
     if (owner[st] >= 0) continue;
-    const nodes = [{ id: st, in: -1, out: -1 }], L = 4 + rnd(maxLen - 3); owner[st] = snakes.length; let last = -1;
+    const nodes = [{ id: st, in: -1, out: -1 }], L = Math.random() < .72 ? 4 + rnd(5) : 9 + rnd(Math.max(1, maxLen - 8)); owner[st] = snakes.length; let last = -1;
     for (let k = 1; k < L; k++) {
       const cur = nodes[nodes.length - 1], opts = shuffle(adj(cur.id).filter(x => owner[x.to] < 0));
       if (!opts.length) break;
@@ -113,7 +113,7 @@ function tangle(nCells, ids, adj, rayOf, dirs, maxLen) {
 /* make a few and keep the one with the fewest stubby arrows */
 function tangleBest(...a) {
   let best = null, score = 1e9;
-  for (let t = 0; t < 3; t++) { const r = tangle(...a), sc = r.filter(S => S.nodes.length < 4).length; if (sc < score) { best = r; score = sc; } }
+  for (let t = 0, n = a[0] > 1400 ? 2 : 3; t < n; t++) { const r = tangle(...a), sc = r.filter(S => S.nodes.length < 4).length; if (sc < score) { best = r; score = sc; } }
   return best;
 }
 
@@ -133,9 +133,9 @@ GAMES.arrows = {
   blurb: 'a tangle of arrows that all want to leave. tap one to send it off, if nothing is in its way.',
   rule: 'tap an arrow and it slides off the page in the direction it points, as long as its path is clear. send them all home.',
   start(el, api) {
-    const big = api.size() === 'large', N = big ? pick([32, 33, 34]) : pick([24, 25, 26]), S = 10, SW = big ? 1.45 : 1.9;
+    const big = api.size() === 'large', N = big ? pick([40, 41, 42]) : pick([32, 33, 34]), S = 10, SW = big ? 1.25 : 1.45;
     const mask = Math.random() < .55 ? shapeMask(N, pick(Object.keys(SHAPES))) : null;
-    const { snakes, occ } = flatGen(N, mask, big ? 14 : 12);
+    const { snakes, occ } = flatGen(N, mask, 12);
     const svg = svgEl('svg', { class: 'arrows-svg', viewBox: `0 0 ${N * S} ${N * S}` }, el);
     const COL = ['#2b2622', '#1f6f5c', '#5a1e06', '#10233f', '#b4532a'];
     let left = snakes.length; api.status(left + ' to go');
@@ -155,7 +155,7 @@ GAMES.arrows = {
       const g = svgEl('g', { class: 'snake' }, svg); s.g = g;
       const vis = svgEl('path', { class: 'vis', d: `${body}L${head[0] + dx * ext} ${head[1] + dy * ext}`, stroke: col, 'stroke-width': SW, 'stroke-dasharray': `${bodyLen} ${ext + bodyLen + 40}` }, g);
       const P = (f, p) => `${head[0] + dx * f - dy * p},${head[1] + dy * f + dx * p}`;
-      const hd = svgEl('polygon', { class: 'head', points: `${P(3.8, 0)} ${P(.4, big ? 2.2 : 2.5)} ${P(.4, big ? -2.2 : -2.5)}`, fill: col, stroke: col, 'stroke-width': big ? .5 : .7, 'stroke-linejoin': 'round' }, g);
+      const hd = svgEl('polygon', { class: 'head', points: `${P(3.8, 0)} ${P(.4, big ? 2.05 : 2.2)} ${P(.4, big ? -2.05 : -2.2)}`, fill: col, stroke: col, 'stroke-width': big ? .4 : .5, 'stroke-linejoin': 'round' }, g);
       svgEl('path', { class: 'hit', d: `${body}L${head[0] + dx * 3} ${head[1] + dy * 3}`, 'stroke-width': 9 }, g);
       g.addEventListener('click', () => {
         if (s.gone) return;
